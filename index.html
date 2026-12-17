@@ -33,6 +33,12 @@
     .title-area h1 { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
     .title-area p { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
     .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .horas-box { display: inline-flex; align-items: center; gap: 6px; background: var(--primary-bg); border: 1px solid #bfdbfe; border-radius: 10px; padding: 4px 6px; }
+    .horas-box button { background: transparent; border: none; cursor: pointer; color: var(--primary-light); font-size: 0.85rem; padding: 4px 6px; border-radius: 6px; }
+    .horas-box button:hover { background: #dbeafe; }
+    .horas-info { display: flex; flex-direction: column; align-items: center; line-height: 1.15; cursor: pointer; min-width: 120px; }
+    .horas-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.03em; }
+    .horas-val { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
     .nav-tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 2px; }
     .tab-btn {
       padding: 10px 18px; font-size: 0.9rem; font-weight: 600; background: transparent;
@@ -191,6 +197,14 @@
       <p>Sincronización en tiempo real en la nube con Firebase • <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 500;">Created by Ana Martínez Fuentes</span></p>
     </div>
     <div class="header-actions">
+      <div class="horas-box" title="Horas de Ana Martínez: 1 h por cada grupo y día con asistencia marcada. Pulsa para ver el desglose.">
+        <button onclick="cambiarMesHoras(-1)" title="Mes anterior">◀</button>
+        <div class="horas-info" onclick="mostrarDesgloseHoras()">
+          <span class="horas-label" id="horasMesLabel">HORAS</span>
+          <span class="horas-val" id="horasMesValor">0 h</span>
+        </div>
+        <button onclick="cambiarMesHoras(1)" title="Mes siguiente">▶</button>
+      </div>
       <button class="btn btn-primary" onclick="abrirModalAlumnos()">⚙️ Gestionar Alumnos</button>
       <button class="btn btn-outline" onclick="abrirModalGestionGrupos()">⚙️ Gestionar Grupos</button>
       <button class="btn btn-outline" onclick="exportarGrupoExcel()">📊 Excel Grupo</button>
@@ -339,6 +353,8 @@
   let registrosCargadosAlInicio = 0;
   let appIniciada = false;
 
+  let idiomaInicialAplicado = false;
+
   function refrescarSelectores() {
     const langSelect = document.getElementById('selectIdioma');
     const grpSelect = document.getElementById('selectGrupo');
@@ -349,9 +365,16 @@
       opt.value = lang; opt.textContent = lang;
       langSelect.appendChild(opt);
     });
-    if (langPrev && COURSES[langPrev]) langSelect.value = langPrev;
+    if (langPrev && COURSES[langPrev] && idiomaInicialAplicado) {
+      langSelect.value = langPrev;
+    } else {
+      // Al abrir la app, empieza siempre en ESPAÑOL (si existe)
+      const esp = Object.keys(COURSES).find(l => normalizarTexto(l).startsWith('espanol'));
+      if (esp) { langSelect.value = esp; idiomaInicialAplicado = true; }
+      else if (langPrev && COURSES[langPrev]) langSelect.value = langPrev;
+    }
     onIdiomaChange();
-    if (grpPrev && grpSelect.querySelector(`option[value="${grpPrev}"]`)) {
+    if (grpPrev && langSelect.value === langPrev && grpSelect.querySelector(`option[value="${grpPrev}"]`)) {
       grpSelect.value = grpPrev;
       onGrupoChange();
     }
@@ -408,6 +431,7 @@
           if (!datosCargadosDeLaNube) registrosCargadosAlInicio = Object.keys(attendanceDB).length;
           datosCargadosDeLaNube = true;
           refrescarSelectores();
+          actualizarContadorHoras();
           showToast('☁️ Sincronizado desde la nube');
         } else {
           datosCargadosDeLaNube = false;
@@ -579,6 +603,68 @@
     return (COURSES[lang] || [])[grpIdx];
   }
 
+  // ⏱️ CONTADOR DE HORAS MENSUAL (solo grupos de Ana Martínez)
+  // Cada combinación grupo + día con al menos un alumno marcado suma 1 hora.
+  const PROFESORA_HORAS = 'ana martinez';
+  const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  let mesHoras = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+
+  function normalizarTexto(t) {
+    return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function calcularHorasMes(mes) {
+    const porGrupo = {};
+    let total = 0;
+    Object.keys(attendanceDB || {}).forEach(k => {
+      const partes = k.split('__');
+      if (partes.length < 3) return;
+      const fecha = partes[partes.length - 1];
+      if (!fecha.startsWith(mes + '-')) return;
+      const grp = (COURSES[partes[0]] || [])[parseInt(partes[1])];
+      if (!grp || !normalizarTexto(grp.profesor).includes(PROFESORA_HORAS)) return;
+      const sesion = attendanceDB[k] || {};
+      const hayAsistencia = Object.values(sesion).some(a => a && a.status);
+      if (!hayAsistencia) return;
+      const nombre = `${partes[0]} · Grupo ${grp.grupo}${grp.nivel ? ' (' + grp.nivel + ')' : ''}`;
+      if (!porGrupo[nombre]) porGrupo[nombre] = [];
+      porGrupo[nombre].push(fecha);
+      total++;
+    });
+    return { total, porGrupo };
+  }
+
+  function actualizarContadorHoras() {
+    const lbl = document.getElementById('horasMesLabel');
+    const val = document.getElementById('horasMesValor');
+    if (!lbl || !val) return;
+    const [a, m] = mesHoras.split('-');
+    lbl.textContent = `HORAS - ${MESES_ES[parseInt(m) - 1].toUpperCase()} ${a}`;
+    val.textContent = `${calcularHorasMes(mesHoras).total} h`;
+  }
+
+  function cambiarMesHoras(dir) {
+    let [a, m] = mesHoras.split('-').map(Number);
+    m += dir;
+    if (m < 1) { m = 12; a--; }
+    if (m > 12) { m = 1; a++; }
+    mesHoras = `${a}-${String(m).padStart(2, '0')}`;
+    actualizarContadorHoras();
+  }
+
+  function mostrarDesgloseHoras() {
+    const { total, porGrupo } = calcularHorasMes(mesHoras);
+    const [a, m] = mesHoras.split('-');
+    const nombres = Object.keys(porGrupo).sort();
+    let txt = `⏱️ Horas de ${MESES_ES[parseInt(m) - 1]} ${a}: ${total} h\n\n`;
+    if (!nombres.length) txt += 'No hay clases con asistencia marcada en tus grupos este mes.';
+    nombres.forEach(n => {
+      const dias = porGrupo[n].sort().map(f => f.split('-').reverse().slice(0, 2).join('/'));
+      txt += `${n}: ${dias.length} h\n   Días: ${dias.join(', ')}\n`;
+    });
+    alert(txt);
+  }
+
   function getGroupKey() {
     const lang = document.getElementById('selectIdioma').value;
     const grpIdx = document.getElementById('selectGrupo').value;
@@ -675,6 +761,7 @@
       `;
       tbody.appendChild(tr);
     });
+    actualizarContadorHoras();
   }
 
   function setStatus(studentName, status, btn) {
