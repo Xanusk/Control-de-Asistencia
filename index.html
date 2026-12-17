@@ -33,11 +33,16 @@
     .title-area h1 { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
     .title-area p { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
     .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .horas-box { display: inline-flex; align-items: center; gap: 6px; background: var(--primary-bg); border: 1px solid #bfdbfe; border-radius: 10px; padding: 4px 6px; }
-    .horas-box button { background: transparent; border: none; cursor: pointer; color: var(--primary-light); font-size: 0.85rem; padding: 4px 6px; border-radius: 6px; }
+    .horas-box { display: inline-flex; align-items: center; gap: 2px; background: var(--primary-bg); border: 1px solid #bfdbfe; border-radius: 10px; padding: 3px 2px; }
+    .horas-box button { background: transparent; border: none; cursor: pointer; color: var(--primary-light); font-size: 0.8rem; padding: 4px 5px; border-radius: 6px; }
     .horas-box button:hover { background: #dbeafe; }
-    .horas-info { display: flex; flex-direction: column; align-items: center; line-height: 1.15; cursor: pointer; min-width: 120px; }
+    .horas-info { display: flex; flex-direction: column; align-items: center; line-height: 1.15; cursor: pointer; min-width: 0; white-space: nowrap; }
     .horas-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.03em; }
+    @media (min-width: 1000px) {
+      header { flex-wrap: nowrap; }
+      .title-area { flex: 1 1 auto; min-width: 0; }
+      .header-actions { flex-wrap: nowrap; flex-shrink: 0; }
+    }
     .horas-val { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
     .nav-tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 2px; }
     .tab-btn {
@@ -200,13 +205,13 @@
       <div class="horas-box" title="Horas de Ana Martínez: 1 h por cada grupo y día con asistencia marcada. Pulsa para ver el desglose.">
         <button onclick="cambiarMesHoras(-1)" title="Mes anterior">◀</button>
         <div class="horas-info" onclick="mostrarDesgloseHoras()">
-          <span class="horas-label" id="horasMesLabel">HORAS</span>
+          <span class="horas-label" id="horasMesLabel">🕒</span>
           <span class="horas-val" id="horasMesValor">0 h</span>
         </div>
         <button onclick="cambiarMesHoras(1)" title="Mes siguiente">▶</button>
       </div>
-      <button class="btn btn-primary" onclick="abrirModalAlumnos()">⚙️ Gestionar Alumnos</button>
-      <button class="btn btn-outline" onclick="abrirModalGestionGrupos()">⚙️ Gestionar Grupos</button>
+      <button class="btn btn-primary" onclick="abrirModalAlumnos()">⚙️ Alumnos</button>
+      <button class="btn btn-outline" onclick="abrirModalGestionGrupos()">⚙️ Grupos</button>
       <button class="btn btn-outline" onclick="exportarGrupoExcel()">📊 Excel Grupo</button>
       <button class="btn btn-outline" onclick="exportarHistoricoGeneralExcel()">📑 Excel General</button>
       <button class="btn btn-danger" onclick="cerrarSesion()" title="Cerrar sesión y bloquear acceso" style="padding: 8px 10px;">⏻</button>
@@ -639,7 +644,7 @@
     const val = document.getElementById('horasMesValor');
     if (!lbl || !val) return;
     const [a, m] = mesHoras.split('-');
-    lbl.textContent = `HORAS - ${MESES_ES[parseInt(m) - 1].toUpperCase()} ${a}`;
+    lbl.textContent = `🕒 ${MESES_ES[parseInt(m) - 1].toUpperCase()} ${a}`;
     val.textContent = `${calcularHorasMes(mesHoras).total} h`;
   }
 
